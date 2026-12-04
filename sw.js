@@ -1,10 +1,62 @@
-// Mishwar service worker: lets the site install as an app and open offline.
-const C='mishwar-v2';
-const SHELL=['./','manifest.json','icons/icon-192.png','icons/icon-512.png'];
-self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(SHELL)).catch(()=>{}));});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()));});
-self.addEventListener('fetch',e=>{
-  const r=e.request;
-  if(r.method!=='GET'||!r.url.startsWith(self.location.origin))return;
-  e.respondWith(fetch(r).then(res=>{const cp=res.clone();caches.open(C).then(c=>c.put(r,cp));return res;}).catch(()=>caches.match(r).then(m=>m||caches.match('./'))));
+// =====================================================================
+//  مشوار — Service Worker
+//  وظيفته حاجتين بس:
+//  1) يخلي الموقع يتثبت على الموبايل كتطبيق.
+//  2) يخلي الموقع يفتح حتى لو النت قطع (بيفضل محفوظ).
+//  من تصميم وبرمجة: أحمد صلاح
+// =====================================================================
+
+// اسم الكاش. لو غيّرت الملفات المهمة، غيّر الرقم ده عشان المتصفح يجيب الجديد.
+const CACHE_NAME = "mishwar-v3";
+
+// الملفات الأساسية اللي بنحفظها أول ما التطبيق يتثبت.
+const SHELL = ["./", "manifest.json", "icons/icon-192.png", "icons/icon-512.png"];
+
+// ---------------------------------------------------------------------
+// [1] التثبيت: بنحفظ الملفات الأساسية
+// ---------------------------------------------------------------------
+self.addEventListener("install", (event) => {
+  self.skipWaiting();
+  event.waitUntil(
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.addAll(SHELL))
+      .catch(() => {}),
+  );
+});
+
+// ---------------------------------------------------------------------
+// [2] التنشيط: بنمسح أي كاش قديم
+// ---------------------------------------------------------------------
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))),
+      )
+      .then(() => self.clients.claim()),
+  );
+});
+
+// ---------------------------------------------------------------------
+// [3] الجلب: بنجيب من النت الأول، ولو النت وقع بنجيب من الكاش
+// ---------------------------------------------------------------------
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+
+  // بنتعامل مع طلبات GET بتاعة موقعنا بس
+  if (request.method !== "GET" || !request.url.startsWith(self.location.origin)) {
+    return;
+  }
+
+  event.respondWith(
+    fetch(request)
+      .then((response) => {
+        const copy = response.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        return response;
+      })
+      .catch(() => caches.match(request).then((cached) => cached || caches.match("./"))),
+  );
 });
